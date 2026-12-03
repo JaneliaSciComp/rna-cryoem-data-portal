@@ -8,7 +8,8 @@ import { MoleculesPage } from './pages/MoleculesPage';
 
 function Layout() {
   return (
-    <>
+    // A full-height column, so the footer sits at the bottom of a short page.
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <AppBar position="static">
         <Toolbar>
           <Link style={{ color: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 12 }} to="/">
@@ -25,6 +26,7 @@ function Layout() {
       <Container
         maxWidth={false}
         sx={theme => ({
+          flexGrow: 1,
           py: 3,
           [theme.breakpoints.up('xl')]: { maxWidth: theme.breakpoints.values.xl },
           [theme.breakpoints.up(1920)]: { maxWidth: 1920 },
@@ -34,7 +36,7 @@ function Layout() {
         <Outlet />
       </Container>
       <Footer />
-    </>
+    </Box>
   );
 }
 
