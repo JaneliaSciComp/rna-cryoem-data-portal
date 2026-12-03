@@ -11,6 +11,8 @@ Index,Date,RNA Portal Name,Pixel Size (Å),Movies
 2,2025/01/02,Mol9_gRNAde,0.7336,12345
 3,2025/01/03,Mol9_gRNAde,0.7252,12000
 4,,,,
+5,2025/01/04,,0.7252,
+,,,,
 """
 
 
@@ -21,6 +23,8 @@ def test_collections_groups_rows_by_grid_name():
             {"Index": "2", "Date": "2025/01/02", "Pixel Size (Å)": "0.7336", "Movies": "12345"},
             {"Index": "3", "Date": "2025/01/03", "Pixel Size (Å)": "0.7252", "Movies": "12000"},
         ],
+        # Rows with no portal name are kept under "": the metrics count them.
+        "": [{"Index": "4"}, {"Index": "5", "Date": "2025/01/04", "Pixel Size (Å)": "0.7252"}],
     }
 
 

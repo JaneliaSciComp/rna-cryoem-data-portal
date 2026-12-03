@@ -280,3 +280,18 @@ def test_sync_sheet_replaces_the_rows_and_reports_unmatched_folders(engine, root
     with Session(engine) as s:
         rows = [(r.name, r.fields) for r in s.scalars(select(SheetCollection).order_by(SheetCollection.id))]
     assert rows == [("Mol9_gRNAde", {"kV": "300"}), ("Mol9_gRNAde", {"kV": "200"})]
+
+
+def test_scan_keeps_unnamed_sheet_rows_without_calling_them_duplicates(engine, monkeypatch, caplog):
+    from rna_portal import scanner, sheet
+
+    monkeypatch.setenv("CATALOG_SHEET_ID", "sheet")
+    monkeypatch.setenv("CATALOG_SHEET_KEY", "{}")
+    monkeypatch.setattr(sheet, "fetch_csv", lambda *a: "RNA Portal Name,kV\n,300\n,200\nMol9_gRNAde,300\n")
+    with caplog.at_level("INFO"):
+        assert scanner._sync_sheet() is True
+    with Session(engine) as s:
+        names = s.scalars(select(SheetCollection.name).order_by(SheetCollection.id)).all()
+    assert names == ["", "", "Mol9_gRNAde"]
+    assert "more than one data collection sheet row" not in caplog.text
+    assert "read 3 rows from the data collection sheet" in caplog.text

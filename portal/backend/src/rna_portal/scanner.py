@@ -242,8 +242,9 @@ def _sync_sheet() -> bool:
     except Exception:
         log.exception("data collection sheet read failed; keeping the previous rows")
         return False
-    log.info("read %d grids from the data collection sheet", len(collections))
-    if duplicates := sorted(n for n, rows in collections.items() if len(rows) > 1):
+    log.info("read %d rows from the data collection sheet", sum(map(len, collections.values())))
+    # "" holds every row with no portal name: many rows there is expected.
+    if duplicates := sorted(n for n, rows in collections.items() if n and len(rows) > 1):
         log.error("more than one data collection sheet row for: %s", ", ".join(duplicates))
     if unmatched:
         log.info("molecules not in the data collection sheet: %s", ", ".join(unmatched))
