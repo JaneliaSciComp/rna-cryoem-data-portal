@@ -3,6 +3,7 @@ import { Link, Outlet, type RouterHistory, createRootRoute, createRoute, createR
 import { parseMoleculeSearch } from './api';
 import { Footer } from './Footer';
 import { AboutPage } from './pages/AboutPage';
+import { MetricsPage } from './pages/MetricsPage';
 import { MoleculePage } from './pages/MoleculePage';
 import { MoleculesPage } from './pages/MoleculesPage';
 
@@ -17,6 +18,9 @@ function Layout() {
             <Typography variant="h6">RNA AI CryoEM Data Portal</Typography>
           </Link>
           <Box sx={{ flexGrow: 1 }} />
+          <Button color="inherit" component={Link} to="/metrics">
+            Metrics
+          </Button>
           <Button color="inherit" component={Link} to="/about">
             About
           </Button>
@@ -58,8 +62,9 @@ const moleculeRoute = createRoute({
 });
 
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: AboutPage });
+const metricsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/metrics', component: MetricsPage });
 
-export const routeTree = rootRoute.addChildren([indexRoute, moleculeRoute, aboutRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, moleculeRoute, aboutRoute, metricsRoute]);
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, history });
