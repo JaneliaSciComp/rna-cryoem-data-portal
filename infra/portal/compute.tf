@@ -188,10 +188,11 @@ locals {
     { name = "CATALOG_TYPESENSE_API_KEY", valueFrom = aws_secretsmanager_secret.typesense_api_key.arn },
   ]
   # The scanner's data collection sheet, when one is configured.
-  sheet_env = var.collection_sheet_id == "" ? [] : [
+  sheet_env = var.collection_sheet_id == "" ? [] : concat([
     { name = "CATALOG_SHEET_ID", value = var.collection_sheet_id },
     { name = "CATALOG_SHEET_GID", value = var.collection_sheet_gid },
-  ]
+    # Left out when empty: ECS drops empty-string environment entries.
+  ], var.metrics_sheet_gid == "" ? [] : [{ name = "CATALOG_METRICS_SHEET_GID", value = var.metrics_sheet_gid }])
   sheet_secrets = var.collection_sheet_id == "" ? [] : [{ name = "CATALOG_SHEET_KEY", valueFrom = var.drive_service_account_secret_arn }]
 
   log = { for c in ["nginx", "api", "mrc-ng-server", "typesense", "scanner"] : c => {

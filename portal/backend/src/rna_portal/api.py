@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from rna_portal import config, db, search
+from rna_portal import config, db, search, sheet
 from rna_portal.models import Kind, Molecule, MoleculeFile, SheetCollection
 
 app = FastAPI(title="RNA AI CryoEM data portal")
@@ -108,6 +108,42 @@ def health() -> dict:
     """The ALB health check (nginx /healthz). Doesn't touch the database, so an RDS hiccup
     doesn't make the ALB pull the only task."""
     return {"ok": True}
+
+
+class TimelineEntry(BaseModel):
+    label: str  # the RNA Sequence: one entry per unique RNA
+    date: str  # ISO: its first collection with an RNA Portal Name, else its first collection
+    solved: bool  # some sheet row for it has an RNA Portal Name
+
+
+class Metrics(BaseModel):
+    # None: the sheet tab has no RNA Sequence column (sheet.metrics).
+    total_rna: int | None
+    unique_rna: int | None
+    models: int  # sheet rows with an RNA Portal Name
+    # Molecules by masked GSFSC resolution, binned as the team's Sankey plot does:
+    # under 3.5 Å, 3.5 to under 5.0 Å, 5.0 Å and over. A molecule with no resolution is in none.
+    high_res: int
+    med_res: int
+    low_res: int
+    timeline: list[TimelineEntry]  # sheet.timeline
+
+
+@app.get("/metrics", response_model=Metrics)
+def get_metrics(session: Session = Depends(get_session)):
+    rows = session.execute(select(SheetCollection.name, SheetCollection.fields)).all()
+    # The metrics draft tab's rows, when the scanner read one (sheet.METRICS_PREFIX).
+    if draft := [(n.removeprefix(sheet.METRICS_PREFIX), f) for n, f in rows if n.startswith(sheet.METRICS_PREFIX)]:
+        rows = draft
+    resolutions = session.scalars(select(Molecule.resolution_a).where(Molecule.resolution_a.is_not(None))).all()
+    return Metrics(
+        **sheet.metrics(fields for _, fields in rows),
+        models=sum(1 for name, _ in rows if name),
+        high_res=sum(r < 3.5 for r in resolutions),
+        med_res=sum(3.5 <= r < 5.0 for r in resolutions),
+        low_res=sum(r >= 5.0 for r in resolutions),
+        timeline=sheet.timeline(rows),
+    )
 
 
 @app.get("/molecules", response_model=MoleculePage)

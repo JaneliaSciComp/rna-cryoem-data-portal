@@ -280,3 +280,38 @@ def test_sync_sheet_replaces_the_rows_and_reports_unmatched_folders(engine, root
     with Session(engine) as s:
         rows = [(r.name, r.fields) for r in s.scalars(select(SheetCollection).order_by(SheetCollection.id))]
     assert rows == [("Mol9_gRNAde", {"kV": "300"}), ("Mol9_gRNAde", {"kV": "200"})]
+
+
+def test_scan_keeps_unnamed_sheet_rows_without_calling_them_duplicates(engine, monkeypatch, caplog):
+    from rna_portal import scanner, sheet
+
+    monkeypatch.setenv("CATALOG_SHEET_ID", "sheet")
+    monkeypatch.setenv("CATALOG_SHEET_KEY", "{}")
+    monkeypatch.setattr(sheet, "fetch_csv", lambda *a: "RNA Portal Name,kV\n,300\n,200\nMol9_gRNAde,300\n")
+    with caplog.at_level("INFO"):
+        assert scanner._sync_sheet() is True
+    with Session(engine) as s:
+        names = s.scalars(select(SheetCollection.name).order_by(SheetCollection.id)).all()
+    assert names == ["", "", "Mol9_gRNAde"]
+    assert "more than one data collection sheet row" not in caplog.text
+    assert "read 3 rows from the data collection sheet" in caplog.text
+
+
+def test_scan_keeps_the_metrics_draft_tab_under_a_prefix(engine, monkeypatch, caplog):
+    from rna_portal import scanner, sheet
+
+    monkeypatch.setenv("CATALOG_SHEET_ID", "sheet")
+    monkeypatch.setenv("CATALOG_SHEET_GID", "1")
+    monkeypatch.setenv("CATALOG_METRICS_SHEET_GID", "2")
+    monkeypatch.setenv("CATALOG_SHEET_KEY", "{}")
+    tabs = {
+        "1": "RNA Portal Name,RNA Sample\nMol9_gRNAde,Mol9 b1g1\n",
+        "2": "RNA Portal Name,RNA Sequence\nMol9_gRNAde,Mol9\n,Mol24\n,INFG\n",
+    }
+    monkeypatch.setattr(sheet, "fetch_csv", lambda sheet_id, gid, key: tabs[gid])
+    with caplog.at_level("INFO"):
+        assert scanner._sync_sheet() is True
+    with Session(engine) as s:
+        names = s.scalars(select(SheetCollection.name).order_by(SheetCollection.id)).all()
+    assert names == ["Mol9_gRNAde", "metrics:Mol9_gRNAde", "metrics:", "metrics:"]
+    assert "more than one data collection sheet row" not in caplog.text

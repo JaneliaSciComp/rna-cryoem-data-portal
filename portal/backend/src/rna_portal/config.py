@@ -52,6 +52,12 @@ def sheet_gid() -> str:
     return os.environ.get("CATALOG_SHEET_GID", "0")
 
 
+def metrics_sheet_gid() -> str | None:
+    """A second tab of the sheet that only the Metrics page counts from, while the team drafts the
+    split columns there. Unset: the metrics count the sheet_gid tab."""
+    return os.environ.get("CATALOG_METRICS_SHEET_GID") or None
+
+
 def sheet_key() -> str:
     """The service account's JSON key, which the sheet is shared with. Required once
     CATALOG_SHEET_ID is set."""
