@@ -15,6 +15,8 @@ scan_schedule         = "cron(0 7 * * ? *)" # nightly, 07:00 UTC. Prod: "rate(1 
 # reads one tab, one row per grid; leave the id empty to skip it.
 # collection_sheet_id  = "<sheet-id>"
 # collection_sheet_gid = "<tab gid>"
+# Temporary: a draft tab that only the Metrics page counts from.
+# metrics_sheet_gid    = "<tab gid>"
 
 # Custom hostnames. Request its ACM cert in us-east-1 via the console, then import it (see
 # edge.tf); DNS CNAME -> the distribution's domain. Leave empty for the *.cloudfront.net name only.

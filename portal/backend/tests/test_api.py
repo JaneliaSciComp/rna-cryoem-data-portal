@@ -274,3 +274,18 @@ def test_metrics_counts_the_split_columns(client, engine):
     assert client.get("/molecules/Mol9_gRNAde").json()["collections"] == [
         {"Microscope": "Janelia Krios4", "Movies": "12,345"}
     ]
+
+
+def test_metrics_counts_only_the_draft_tab_when_the_scanner_read_one(client, engine):
+    with Session(engine) as s, s.begin():
+        s.add_all([
+            SheetCollection(name="metrics:Pli", fields={"RNA Sequence": "Pli", "Date": "2025/10/04"}),
+            SheetCollection(name="metrics:", fields={"RNA Sequence": "INFG"}),
+        ])
+    body = client.get("/metrics").json()
+    assert (body["unique_rna"], body["total_rna"], body["models"]) == (2, 2, 1)
+    assert body["timeline"] == [{"label": "Pli", "date": "2025-10-04", "solved": True}]
+    # Browsing still reads the live tab's rows.
+    assert client.get("/molecules/Mol9_gRNAde").json()["collections"] == [
+        {"Microscope": "Janelia Krios4", "Movies": "12,345"}
+    ]

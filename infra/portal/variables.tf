@@ -65,6 +65,12 @@ variable "collection_sheet_gid" {
   default     = "0"
 }
 
+variable "metrics_sheet_gid" {
+  description = "A second tab of the sheet that only the Metrics page counts from, while the team drafts the split columns there. Empty: the metrics count the collection_sheet_gid tab."
+  type        = string
+  default     = ""
+}
+
 variable "domain_names" {
   description = "Custom hostnames for the CloudFront distribution, e.g. [\"rna-cryoem.janelia.org\", \"rna-cryoem.org\"]; the first is the certificate's primary name. Empty: the *.cloudfront.net name only."
   type        = list(string)

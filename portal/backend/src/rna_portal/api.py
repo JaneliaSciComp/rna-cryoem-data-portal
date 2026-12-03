@@ -132,6 +132,9 @@ class Metrics(BaseModel):
 @app.get("/metrics", response_model=Metrics)
 def get_metrics(session: Session = Depends(get_session)):
     rows = session.execute(select(SheetCollection.name, SheetCollection.fields)).all()
+    # The metrics draft tab's rows, when the scanner read one (sheet.METRICS_PREFIX).
+    if draft := [(n.removeprefix(sheet.METRICS_PREFIX), f) for n, f in rows if n.startswith(sheet.METRICS_PREFIX)]:
+        rows = draft
     resolutions = session.scalars(select(Molecule.resolution_a).where(Molecule.resolution_a.is_not(None))).all()
     return Metrics(
         **sheet.metrics(fields for _, fields in rows),

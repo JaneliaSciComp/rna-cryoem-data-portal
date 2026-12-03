@@ -54,6 +54,12 @@ def collections(text: str) -> dict[str, list[dict[str, str]]]:
     return out
 
 
+# shortcut: the metrics draft tab's rows share the table under this prefix, which no molecule folder
+# has, so browsing ignores them. Remove it, and CATALOG_METRICS_SHEET_GID, once the live tab has
+# the split columns.
+METRICS_PREFIX = "metrics:"
+
+
 def metrics(rows: Iterable[dict[str, str]]) -> dict[str, int | None]:
     """Counts over the sheet's rows (the `fields` dicts): `unique_rna` is the distinct RNA Sequence
     values, `total_rna` the distinct RNA Sequence + Modification pairs, so a repeat collection on
