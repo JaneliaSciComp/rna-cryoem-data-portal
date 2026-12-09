@@ -111,13 +111,13 @@ def health() -> dict:
 
 
 class TimelineEntry(BaseModel):
-    label: str  # the RNA Sequence: one entry per unique RNA
+    label: str  # the RNA Sample: one entry per unique RNA
     date: str  # ISO: its first collection with an RNA Portal Name, else its first collection
     solved: bool  # some sheet row for it has an RNA Portal Name
 
 
 class Metrics(BaseModel):
-    # None: the sheet tab has no RNA Sequence column (sheet.metrics).
+    # None: the sheet tab has no RNA Sample column (sheet.metrics).
     total_rna: int | None
     unique_rna: int | None
     models: int  # sheet rows with an RNA Portal Name

@@ -61,15 +61,18 @@ METRICS_PREFIX = "metrics:"
 
 
 def metrics(rows: Iterable[dict[str, str]]) -> dict[str, int | None]:
-    """Counts over the sheet's rows (the `fields` dicts): `unique_rna` is the distinct RNA Sequence
-    values, `total_rna` the distinct RNA Sequence + Modification pairs, so a repeat collection on
+    """Counts over the sheet's rows (the `fields` dicts): `unique_rna` is the distinct RNA Sample
+    values, `total_rna` the distinct RNA Sample + Construct pairs, so a repeat collection on
     another grid counts once. A pooled collection lists its RNAs in the cell, comma-separated, and
     each counts. Case and padding don't make a new RNA. Both are None when no row has
-    an RNA Sequence: the tab doesn't have the column, which isn't the same as zero RNAs."""
+    an RNA Sample: the tab doesn't have the column, which isn't the same as zero RNAs."""
+    # shortcut: the live tab's RNA Sample cells still hold the sample and grid label together
+    # ("GUK1 b1g1"), so they'd miscount here. Only the draft tab is counted while
+    # CATALOG_METRICS_SHEET_GID is set; split the live tab's column before unsetting it.
     pairs = {
-        (seq, row.get("Modification", "").strip().casefold())
+        (seq, row.get("Construct", "").strip().casefold())
         for row in rows
-        for name in row.get("RNA Sequence", "").split(",")
+        for name in row.get("RNA Sample", "").split(",")
         if (seq := name.strip().casefold())
     }
     if not pairs:
@@ -86,16 +89,16 @@ def _day(text: str) -> date | None:
 
 
 def timeline(rows: Iterable[tuple[str, dict[str, str]]]) -> list[dict[str, str | bool]]:
-    """Each unique RNA the team collected (an RNA Sequence, as `metrics` counts `unique_rna`), from
+    """Each unique RNA the team collected (an RNA Sample, as `metrics` counts `unique_rna`), from
     (RNA Portal Name, fields) rows: [{"label", "date" (ISO), "solved"}, ...], oldest first. An RNA
-    is solved when any of its rows has a portal name, whatever the Modification. Its date is that
+    is solved when any of its rows has a portal name, whatever the Construct. Its date is that
     of its first row with a portal name, or of its first row when it has none. A row with no
     readable Date can't date an RNA, and an RNA with no dated row is left out."""
     found: dict[str, tuple[bool, date, str]] = {}  # by casefolded sequence; solved sorts last
     solved: set[str] = set()
     for name, row in rows:
         day = _day(row.get("Date", ""))
-        for seq in filter(None, (s.strip() for s in row.get("RNA Sequence", "").split(","))):
+        for seq in filter(None, (s.strip() for s in row.get("RNA Sample", "").split(","))):
             key = seq.casefold()
             if name:
                 solved.add(key)

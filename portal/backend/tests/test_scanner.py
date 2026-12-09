@@ -306,7 +306,7 @@ def test_scan_keeps_the_metrics_draft_tab_under_a_prefix(engine, monkeypatch, ca
     monkeypatch.setenv("CATALOG_SHEET_KEY", "{}")
     tabs = {
         "1": "RNA Portal Name,RNA Sample\nMol9_gRNAde,Mol9 b1g1\n",
-        "2": "RNA Portal Name,RNA Sequence\nMol9_gRNAde,Mol9\n,Mol24\n,INFG\n",
+        "2": "RNA Portal Name,RNA Sample\nMol9_gRNAde,Mol9\n,Mol24\n,INFG\n",
     }
     monkeypatch.setattr(sheet, "fetch_csv", lambda sheet_id, gid, key: tabs[gid])
     with caplog.at_level("INFO"):

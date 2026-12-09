@@ -37,40 +37,40 @@ def test_collections_without_a_usable_header_row_is_an_error(text):
         collections(text)
 
 
-def test_metrics_counts_sequences_and_sequence_modification_pairs():
+def test_metrics_counts_samples_and_sample_construct_pairs():
     rows = [
-        {"RNA Sequence": "Mol24", "Grid Label": "b1g1"},
-        {"RNA Sequence": "Mol24", "Modification": "200 mM Mg", "Grid Label": "b1g1"},
-        {"RNA Sequence": "mol24 ", "Modification": "200 mM Mg", "Grid Label": "b1g2"},  # same pair, new grid
-        {"RNA Sequence": "INFG", "Modification": "cp-oi"},
+        {"RNA Sample": "Mol24", "Grid Label": "b1g1"},
+        {"RNA Sample": "Mol24", "Construct": "200 mM Mg", "Grid Label": "b1g1"},
+        {"RNA Sample": "mol24 ", "Construct": "200 mM Mg", "Grid Label": "b1g2"},  # same pair, new grid
+        {"RNA Sample": "INFG", "Construct": "cp-oi"},
         {"Index": "116"},  # an index-only row counts nowhere
     ]
     assert metrics(rows) == {"unique_rna": 2, "total_rna": 3}
 
 
-def test_metrics_are_unknown_without_the_sequence_column():
-    assert metrics([{"RNA Sample": "Mol24 b1g1"}, {"Index": "2"}]) == {"unique_rna": None, "total_rna": None}
+def test_metrics_are_unknown_without_the_sample_column():
+    assert metrics([{"Grid Label": "b1g1"}, {"Index": "2"}]) == {"unique_rna": None, "total_rna": None}
     assert metrics([]) == {"unique_rna": None, "total_rna": None}
 
 
 def test_metrics_counts_each_rna_of_a_pooled_row():
     # One collection of several RNAs lists them in the cell, comma-separated.
-    rows = [{"RNA Sequence": "Mol127, Mol128,Mol129", "Modification": "Apo"}, {"RNA Sequence": "mol128"}]
+    rows = [{"RNA Sample": "Mol127, Mol128,Mol129", "Construct": "Apo"}, {"RNA Sample": "mol128"}]
     assert metrics(rows) == {"unique_rna": 3, "total_rna": 4}
 
 
 def test_timeline_has_one_entry_per_unique_rna():
     rows = [
-        ("", {"RNA Sequence": "Mol16", "Modification": "Oi", "Date": "2025/09/04"}),
-        ("", {"RNA Sequence": "mol16", "Date": "2025/09/03"}),  # same RNA, earlier, another modification
-        ("", {"RNA Sequence": "BISPR", "Date": "2025/09/01"}),  # solved below: dated by the named row
-        ("BISPR", {"RNA Sequence": "BISPR", "Date": "2025/09/05"}),
-        ("Ba23_precat", {"RNA Sequence": "Ba23", "Date": "2025/12/03"}),
-        ("Ba23_postcat", {"RNA Sequence": "Ba23", "Date": "2025/12/01"}),  # one RNA, two portal names
-        ("", {"RNA Sequence": "Bcl1, Bcl2", "Date": "2026/10/22"}),  # a pooled row: each RNA counts
-        ("", {"RNA Sequence": "Mol99", "Date": "sometime"}),  # no readable date
-        ("Pli", {"RNA Sequence": "Pli"}),  # solved, but its only dated row is unnamed
-        ("", {"RNA Sequence": "Pli", "Date": "2025/11/06"}),
+        ("", {"RNA Sample": "Mol16", "Construct": "Oi", "Date": "2025/09/04"}),
+        ("", {"RNA Sample": "mol16", "Date": "2025/09/03"}),  # same RNA, earlier, another construct
+        ("", {"RNA Sample": "BISPR", "Date": "2025/09/01"}),  # solved below: dated by the named row
+        ("BISPR", {"RNA Sample": "BISPR", "Date": "2025/09/05"}),
+        ("Ba23_precat", {"RNA Sample": "Ba23", "Date": "2025/12/03"}),
+        ("Ba23_postcat", {"RNA Sample": "Ba23", "Date": "2025/12/01"}),  # one RNA, two portal names
+        ("", {"RNA Sample": "Bcl1, Bcl2", "Date": "2026/10/22"}),  # a pooled row: each RNA counts
+        ("", {"RNA Sample": "Mol99", "Date": "sometime"}),  # no readable date
+        ("Pli", {"RNA Sample": "Pli"}),  # solved, but its only dated row is unnamed
+        ("", {"RNA Sample": "Pli", "Date": "2025/11/06"}),
         ("", {"Index": "7"}),
     ]
     assert timeline(rows) == [
