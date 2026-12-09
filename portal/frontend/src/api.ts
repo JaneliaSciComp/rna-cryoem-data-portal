@@ -169,8 +169,8 @@ export const moleculeQuery = (id: string) =>
     retry: (failures, error) => !(error instanceof NotFound) && failures < 2
   });
 
-// The backend's /metrics. null: the sheet tab has no RNA Sequence column yet.
-// One unique RNA the team collected (an RNA Sequence): solved when a sheet row for it has an RNA
+// The backend's /metrics. null: the sheet tab has no RNA Sample column yet.
+// One unique RNA the team collected (an RNA Sample): solved when a sheet row for it has an RNA
 // Portal Name. `date` (ISO) is its first collection with a portal name, else its first collection.
 export type TimelineEntry = { label: string; date: string; solved: boolean };
 export type Metrics = {
