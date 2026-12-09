@@ -9,9 +9,9 @@ import { SolvedChart } from './SolvedChart';
 const DEFINITIONS = [
   [
     'Total RNA',
-    'distinct RNA Sequence and Modification pairs in the collection sheet. A repeat collection of the same pair counts once; each RNA in a pooled collection counts.'
+    'distinct RNA Sample and Construct pairs in the collection sheet. A repeat collection of the same pair counts once; each RNA in a pooled collection counts.'
   ],
-  ['Unique RNA', 'distinct RNA Sequence values in the collection sheet, whatever the modification.'],
+  ['Unique RNA', 'distinct RNA Sample values in the collection sheet, whatever the construct.'],
   ['Models', 'collection sheet rows with an RNA Portal Name.']
 ] as const;
 

@@ -238,7 +238,7 @@ def test_thumbnail_rejects_other_paths(client, path):
 
 def test_metrics_without_split_columns(client):
     assert client.get("/metrics").json() == {
-        "unique_rna": None, "total_rna": None,  # the sheet rows have no RNA Sequence column
+        "unique_rna": None, "total_rna": None,  # the sheet rows have no RNA Sample column
         "models": 5,  # every sheet row with a portal name
         # Masked resolution, binned as the team's Sankey plot does; "Mol 9" has none.
         "high_res": 1, "med_res": 1, "low_res": 0,  # 2.97 is high; 3.5 is the first medium value
@@ -258,11 +258,11 @@ def test_metrics_bins_resolution_at_3_5_and_5(client, engine):
 def test_metrics_counts_the_split_columns(client, engine):
     with Session(engine) as s, s.begin():
         s.add_all([
-            SheetCollection(name="", fields={"RNA Sequence": "Mol24"}),
-            SheetCollection(name="", fields={"RNA Sequence": "Mol24", "Modification": "200 mM Mg"}),
-            SheetCollection(name="", fields={"RNA Sequence": "INFG"}),
-            SheetCollection(name="Pli", fields={"RNA Sequence": "Pli", "Date": "2025/10/04"}),
-            SheetCollection(name="", fields={"RNA Sequence": "INFG", "Date": "2025/09/03"}),
+            SheetCollection(name="", fields={"RNA Sample": "Mol24"}),
+            SheetCollection(name="", fields={"RNA Sample": "Mol24", "Construct": "200 mM Mg"}),
+            SheetCollection(name="", fields={"RNA Sample": "INFG"}),
+            SheetCollection(name="Pli", fields={"RNA Sample": "Pli", "Date": "2025/10/04"}),
+            SheetCollection(name="", fields={"RNA Sample": "INFG", "Date": "2025/09/03"}),
         ])
     body = client.get("/metrics").json()
     assert (body["unique_rna"], body["total_rna"], body["models"]) == (3, 4, 6)
@@ -279,8 +279,8 @@ def test_metrics_counts_the_split_columns(client, engine):
 def test_metrics_counts_only_the_draft_tab_when_the_scanner_read_one(client, engine):
     with Session(engine) as s, s.begin():
         s.add_all([
-            SheetCollection(name="metrics:Pli", fields={"RNA Sequence": "Pli", "Date": "2025/10/04"}),
-            SheetCollection(name="metrics:", fields={"RNA Sequence": "INFG"}),
+            SheetCollection(name="metrics:Pli", fields={"RNA Sample": "Pli", "Date": "2025/10/04"}),
+            SheetCollection(name="metrics:", fields={"RNA Sample": "INFG"}),
         ])
     body = client.get("/metrics").json()
     assert (body["unique_rna"], body["total_rna"], body["models"]) == (2, 2, 1)
