@@ -64,7 +64,7 @@ def test_timeline_has_one_entry_per_unique_rna():
         ("", {"RNA Sample": "Mol16", "Construct": "Oi", "Date": "2025/09/04"}),
         ("", {"RNA Sample": "mol16", "Date": "2025/09/03"}),  # same RNA, earlier, another construct
         ("", {"RNA Sample": "BISPR", "Date": "2025/09/01"}),  # solved below: dated by the named row
-        ("BISPR", {"RNA Sample": "BISPR", "Date": "2025/09/05"}),
+        ("BISPR", {"RNA Sample": "BISPR", "Data Collection Date": "2025/09/05"}),
         ("Ba23_precat", {"RNA Sample": "Ba23", "Date": "2025/12/03"}),
         ("Ba23_postcat", {"RNA Sample": "Ba23", "Date": "2025/12/01"}),  # one RNA, two portal names
         ("", {"RNA Sample": "Bcl1, Bcl2", "Date": "2026/10/22"}),  # a pooled row: each RNA counts

@@ -97,7 +97,8 @@ def timeline(rows: Iterable[tuple[str, dict[str, str]]]) -> list[dict[str, str |
     found: dict[str, tuple[bool, date, str]] = {}  # by casefolded sequence; solved sorts last
     solved: set[str] = set()
     for name, row in rows:
-        day = _day(row.get("Date", ""))
+        # The draft tab renamed Date; the live tab hasn't.
+        day = _day(row.get("Data Collection Date") or row.get("Date", ""))
         for seq in filter(None, (s.strip() for s in row.get("RNA Sample", "").split(","))):
             key = seq.casefold()
             if name:
