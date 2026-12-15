@@ -1,53 +1,68 @@
-import { Alert, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { Accordion, AccordionDetails, AccordionSummary, Alert, CircularProgress, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { metricsQuery } from '../api';
+import { metricsQuery, type Stage } from '../api';
 import { SolvedChart } from './SolvedChart';
 
-// The backend's sheet.metrics and /metrics define each number; the About page should say the
+// The backend's sheet.pipeline and /metrics define each number; the About page should say the
 // same once the team confirms the definitions.
 
-const DEFINITIONS = [
+// The team's pipeline, in order. Each stage: its key in /metrics, its label, what it counts.
+const PIPELINE: readonly (readonly [string, readonly (readonly [Stage, string, string])[]])[] = [
   [
-    'Total RNA',
-    'distinct RNA Sample and Construct pairs in the collection sheet. A repeat collection of the same pair counts once; each RNA in a pooled collection counts.'
+    'Design',
+    [
+      [
+        'unique_rna',
+        'Unique RNA',
+        'distinct RNA Sample values in the collection sheet, whatever the construct. Each RNA in a comma-separated cell counts.'
+      ]
+    ]
   ],
-  ['Unique RNA', 'distinct RNA Sample values in the collection sheet, whatever the construct.'],
-  ['Models', 'collection sheet rows with an RNA Portal Name.']
-] as const;
-
-function Tile({
-  label,
-  value,
-  color = 'primary.dark'
-}: {
-  readonly label: string;
-  readonly value: number | null;
-  readonly color?: string;
-}) {
-  return (
-    <Paper
-      elevation={0}
-      sx={{
-        px: 3,
-        py: 2,
-        minWidth: 180,
-        textAlign: 'center',
-        borderRadius: 3,
-        border: 1,
-        borderColor: 'divider',
-        boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)'
-      }}
-    >
-      <Typography sx={{ fontWeight: 600 }} variant="body2">
-        {label}
-      </Typography>
-      {/* A dash: the sheet can't give this count yet, which isn't zero. */}
-      <Typography color={color} sx={{ fontWeight: 700 }} variant="h3">
-        {value ?? '—'}
-      </Typography>
-    </Paper>
-  );
-}
+  [
+    'Prep',
+    [
+      ['prepped', 'Prepped', 'unique RNAs with a Scientist on any row.'],
+      ['failed_prep', 'Failed Prep', 'unique RNAs with no Scientist.']
+    ]
+  ],
+  [
+    'Collect',
+    [
+      ['collected', 'Collected', 'prepped RNAs with a Microscope on any row.'],
+      ['not_collected', 'Not Collected', 'prepped RNAs with no Microscope.'],
+      ['more_states', 'More States', 'RNA Portal Names after the first on a row: the extra structures one dataset gave.']
+    ]
+  ],
+  [
+    'Process',
+    [
+      ['processing', 'Processing', 'collected RNAs with a blank Structure? and no Yes.'],
+      ['no_go', 'No Go', 'collected RNAs whose every Structure? is No.'],
+      [
+        'structure',
+        'Structure',
+        'RNA Portal Names of collected RNAs with a Structure? of Yes on any row. An RNA with no portal name yet is listed by its sample.'
+      ]
+    ]
+  ],
+  [
+    'Resolution',
+    [
+      ['high_res', 'High (< 3.5 Å)', 'structures by masked resolution at FSC 0.143, from the cryoSPARC log in the portal folder.'],
+      ['med_res', 'Medium (3.5–5.0 Å)', 'as above.'],
+      ['low_res', 'Low (≥ 5.0 Å)', 'as above.'],
+      ['resolution_pending', 'Resolution pending', 'structures with no portal folder of that name, or no cryoSPARC log in it.']
+    ]
+  ],
+  [
+    'Model',
+    [
+      ['modeled', 'Modeled', 'structures with a resolution whose portal folder has a model file outside its Predicted folders.'],
+      ['not_modeled', 'Not Modeled', 'structures with a resolution and no such model file.']
+    ]
+  ]
+];
 
 export function MetricsPage() {
   const { data, isPending, error } = useQuery(metricsQuery());
@@ -57,7 +72,6 @@ export function MetricsPage() {
   if (error) {
     return <Alert severity="error">Couldn't load the metrics: {error.message}</Alert>;
   }
-  const resolved = data.high_res + data.med_res + data.low_res;
   const solved = data.timeline.filter(e => e.solved).length;
   return (
     <Stack spacing={3}>
@@ -67,38 +81,44 @@ export function MetricsPage() {
       <Alert severity="warning">
         This page is under development. It is for preview and prototyping use only; the numbers and their definitions may change.
       </Alert>
-      <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 2, alignItems: { md: 'center' } }}>
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
-          <Tile label="Total RNA" value={data.total_rna} />
-          <Tile label="Unique RNA" value={data.unique_rna} />
-          <Tile label="Models" value={data.models} />
+      <Typography color="text.secondary" variant="body2">
+        Counted from the collection sheet. Open a number to see the names it counts.
+      </Typography>
+      {PIPELINE.map(([step, stages]) => (
+        <Stack key={step} spacing={1}>
+          <Typography component="h2" variant="h6">
+            {step}
+          </Typography>
+          <div>
+            {stages.map(([key, label, definition]) => (
+              <Accordion disableGutters key={key}>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Typography sx={{ fontWeight: 600, width: 200, flexShrink: 0 }}>{label}</Typography>
+                  <Typography color="primary.dark" sx={{ fontWeight: 700, width: 56, flexShrink: 0 }}>
+                    {data[key].length}
+                  </Typography>
+                  <Typography color="text.secondary" variant="body2">
+                    {definition}
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  {data[key].length === 0 ? (
+                    <Typography variant="body2">None.</Typography>
+                  ) : (
+                    // Names run down each column, as many columns as fit.
+                    <Typography component="ul" sx={{ m: 0, p: 0, listStyle: 'none', columnWidth: '14em', columnGap: 3 }} variant="body2">
+                      {data[key].map((name, i) => (
+                        // The index: a name the sheet gives two RNAs is listed twice.
+                        <li key={i}>{name}</li>
+                      ))}
+                    </Typography>
+                  )}
+                </AccordionDetails>
+              </Accordion>
+            ))}
+          </div>
         </Stack>
-        <Stack component="dl" spacing={0.5} sx={{ m: 0, flex: 1, minWidth: 0 }}>
-          {DEFINITIONS.map(([term, definition]) => (
-            <Typography color="text.secondary" component="div" key={term} variant="body2">
-              <Typography component="dt" sx={{ display: 'inline', fontWeight: 600 }} variant="body2">
-                {term}:
-              </Typography>{' '}
-              <Typography component="dd" sx={{ display: 'inline', m: 0 }} variant="body2">
-                {definition}
-              </Typography>
-            </Typography>
-          ))}
-        </Stack>
-      </Stack>
-      <Stack spacing={1}>
-        <Typography component="h2" variant="h6">
-          Resolution
-        </Typography>
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
-          <Tile label="High (< 3.5 Å)" value={data.high_res} color="success.main" />
-          <Tile label="Medium (3.5–5.0 Å)" value={data.med_res} color="warning.main" />
-          <Tile label="Low (≥ 5.0 Å)" value={data.low_res} color="text.secondary" />
-        </Stack>
-        <Typography color="text.secondary" variant="body2">
-          Masked resolution at FSC 0.143. {resolved} {resolved === 1 ? 'structure' : 'structures'}.
-        </Typography>
-      </Stack>
+      ))}
       <Stack spacing={1}>
         <Typography component="h2" variant="h6">
           Unique RNAs solved and not solved

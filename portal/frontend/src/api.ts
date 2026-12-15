@@ -169,18 +169,27 @@ export const moleculeQuery = (id: string) =>
     retry: (failures, error) => !(error instanceof NotFound) && failures < 2
   });
 
-// The backend's /metrics. null: the sheet tab has no RNA Sample column yet.
 // One unique RNA the team collected (an RNA Sample): solved when a sheet row for it has an RNA
 // Portal Name. `date` (ISO) is its first collection with a portal name, else its first collection.
 export type TimelineEntry = { label: string; date: string; solved: boolean };
-export type Metrics = {
-  total_rna: number | null;
-  unique_rna: number | null;
-  models: number;
-  high_res: number;
-  med_res: number;
-  low_res: number;
-  timeline: TimelineEntry[];
-};
+// The backend's /metrics: the names each number counts, so the number is the list's length.
+// RNA Samples up to no_go; RNA Portal Names from more_states on.
+export type Stage =
+  | 'unique_rna'
+  | 'prepped'
+  | 'failed_prep'
+  | 'collected'
+  | 'not_collected'
+  | 'processing'
+  | 'no_go'
+  | 'more_states'
+  | 'structure'
+  | 'high_res'
+  | 'med_res'
+  | 'low_res'
+  | 'resolution_pending'
+  | 'modeled'
+  | 'not_modeled';
+export type Metrics = Record<Stage, string[]> & { timeline: TimelineEntry[] };
 
 export const metricsQuery = () => queryOptions({ queryKey: ['metrics'], queryFn: () => getJson<Metrics>('/api/metrics') });
