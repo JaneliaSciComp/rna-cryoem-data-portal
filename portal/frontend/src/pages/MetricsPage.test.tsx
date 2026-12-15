@@ -1,31 +1,30 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Metrics } from '../api';
 import { mockFetch, renderApp } from '../test/renderApp';
 import { cumulativeByMonth } from './SolvedChart';
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('the header links to the metrics page, which shows the counts', async () => {
-  mockFetch({ '/api/metrics': { total_rna: 60, unique_rna: 48, models: 35, high_res: 30, med_res: 7, low_res: 12, timeline: [] } });
+const EMPTY: Metrics = {
+  unique_rna: [], prepped: [], failed_prep: [], collected: [], not_collected: [], processing: [], no_go: [],
+  more_states: [], structure: [], high_res: [], med_res: [], low_res: [], resolution_pending: [],
+  modeled: [], not_modeled: [], timeline: []
+};
+
+test('the header links to the metrics page, which shows each count and the names behind it', async () => {
+  mockFetch({
+    '/api/metrics': { ...EMPTY, unique_rna: ['Ba23', 'Mol110', 'Myc'], failed_prep: ['Mol110'], more_states: ['Ba23_postcat'] }
+  });
   renderApp('/about');
   await userEvent.click(await screen.findByRole('link', { name: 'Metrics' }));
   expect(await screen.findByRole('heading', { name: 'Metrics' })).toBeInTheDocument();
-  expect(await screen.findByText('60')).toBeInTheDocument();
-  expect(screen.getByText('48')).toBeInTheDocument();
-  expect(screen.getByText('35')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Resolution' })).toBeInTheDocument();
-  for (const [label, count] of [['High (< 3.5 Å)', '30'], ['Medium (3.5–5.0 Å)', '7'], ['Low (≥ 5.0 Å)', '12']]) {
-    expect(screen.getByText(label).parentElement).toHaveTextContent(count);
-  }
-  expect(screen.getByText(/49 structures/)).toBeInTheDocument();
+  const unique = await screen.findByRole('button', { name: /^Unique RNA\s*3/ });
+  expect(screen.getByRole('button', { name: /^Failed Prep\s*1/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^No Go\s*0/ })).toBeInTheDocument();
+  await userEvent.click(unique);
+  expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Ba23', 'Mol110', 'Myc']);
   expect(screen.getByText('No collection dates yet.')).toBeInTheDocument();
-});
-
-test('counts the sheet cannot give show a dash, not zero', async () => {
-  mockFetch({ '/api/metrics': { total_rna: null, unique_rna: null, models: 35, high_res: 0, med_res: 0, low_res: 0, timeline: [] } });
-  renderApp('/metrics');
-  expect(await screen.findAllByText('—')).toHaveLength(2);
-  expect(screen.getAllByText('0')).toHaveLength(3);
 });
 
 test('the solved chart section counts solved and not solved RNAs', async () => {
@@ -34,7 +33,7 @@ test('the solved chart section counts solved and not solved RNAs', async () => {
     { label: 'BISPR', date: '2025-09-05', solved: true },
     { label: 'Pli', date: '2025-11-06', solved: true }
   ];
-  mockFetch({ '/api/metrics': { total_rna: 3, unique_rna: 3, models: 2, high_res: 0, med_res: 0, low_res: 0, timeline } });
+  mockFetch({ '/api/metrics': { ...EMPTY, timeline } });
   renderApp('/metrics');
   expect(await screen.findByRole('heading', { name: 'Unique RNAs solved and not solved' })).toBeInTheDocument();
   expect(screen.getByText(/2 solved and 1 not solved/)).toBeInTheDocument();
