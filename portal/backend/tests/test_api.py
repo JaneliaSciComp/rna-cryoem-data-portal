@@ -237,39 +237,45 @@ def test_thumbnail_rejects_other_paths(client, path):
 
 
 def test_metrics_without_split_columns(client):
-    assert client.get("/metrics").json() == {
-        "unique_rna": None, "total_rna": None,  # the sheet rows have no RNA Sample column
-        "models": 5,  # every sheet row with a portal name
-        # Masked resolution, binned as the team's Sankey plot does; "Mol 9" has none.
-        "high_res": 1, "med_res": 1, "low_res": 0,  # 2.97 is high; 3.5 is the first medium value
-        "timeline": [],  # the sheet rows have no Date
-    }
-
-
-def test_metrics_bins_resolution_at_3_5_and_5(client, engine):
-    with Session(engine) as s, s.begin():
-        s.add_all(
-            Molecule(id=f"M{r}", name="m", resolution_a=r, scanned_at=NOW) for r in (3.49, 4.99, 5.0, 8.2)
-        )
     body = client.get("/metrics").json()
-    assert (body["high_res"], body["med_res"], body["low_res"]) == (2, 2, 2)
+    # The sheet rows have no RNA Sample column, so no stage counts anything, and no Date.
+    assert not any(body.values())
+    assert "unique_rna" in body and "not_modeled" in body
 
 
-def test_metrics_counts_the_split_columns(client, engine):
+def test_metrics_lists_the_names_each_stage_counts(client, engine):
+    seen = {"Scientist": "Nick", "Microscope": "Krios4"}
     with Session(engine) as s, s.begin():
+        s.add_all(Molecule(id=f"M{r}", name="m", resolution_a=r, scanned_at=NOW) for r in (3.49, 4.99, 5.0))
         s.add_all([
-            SheetCollection(name="", fields={"RNA Sample": "Mol24"}),
-            SheetCollection(name="", fields={"RNA Sample": "Mol24", "Construct": "200 mM Mg"}),
-            SheetCollection(name="", fields={"RNA Sample": "INFG"}),
-            SheetCollection(name="Pli", fields={"RNA Sample": "Pli", "Date": "2025/10/04"}),
-            SheetCollection(name="", fields={"RNA Sample": "INFG", "Date": "2025/09/03"}),
+            SheetCollection(name="", fields={"RNA Sample": "Mol110"}),
+            SheetCollection(name="", fields={"RNA Sample": "INFG", **seen, "Structure?": "No"}),
+            SheetCollection(name="", fields={"RNA Sample": "Bcl1", **seen}),
+            # Mol9_gRNAde has a deposited model; Mol2_alpha only a predicted one, at 3.5 Å.
+            SheetCollection(name="Mol9_gRNAde, Mol2_alpha", fields={"RNA Sample": "Mol9", **seen, "Structure?": "Yes"}),
+            SheetCollection(name="M3.49, M4.99", fields={"RNA Sample": "A", **seen, "Structure?": "Yes"}),
+            SheetCollection(name="M5.0", fields={"RNA Sample": "B", **seen, "Structure?": "Yes", "Date": "2025/10/04"}),
+            SheetCollection(name="Mol 9", fields={"RNA Sample": "C", **seen, "Structure?": "Yes"}),  # no log
+            SheetCollection(name="Pli", fields={"RNA Sample": "Pli", **seen, "Structure?": "Yes"}),  # no folder
         ])
-    body = client.get("/metrics").json()
-    assert (body["unique_rna"], body["total_rna"], body["models"]) == (3, 4, 6)
-    assert body["timeline"] == [
-        {"label": "INFG", "date": "2025-09-03", "solved": False},
-        {"label": "Pli", "date": "2025-10-04", "solved": True},
-    ]
+    assert client.get("/metrics").json() == {
+        "unique_rna": ["A", "B", "Bcl1", "C", "INFG", "Mol110", "Mol9", "Pli"],
+        "prepped": ["A", "B", "Bcl1", "C", "INFG", "Mol9", "Pli"],
+        "failed_prep": ["Mol110"],
+        "collected": ["A", "B", "Bcl1", "C", "INFG", "Mol9", "Pli"],
+        "not_collected": [],
+        "processing": ["Bcl1"],
+        "no_go": ["INFG"],
+        "more_states": ["M4.99", "Mol2_alpha"],
+        "structure": ["M3.49", "M4.99", "M5.0", "Mol 9", "Mol2_alpha", "Mol9_gRNAde", "Pli"],
+        "high_res": ["M3.49", "Mol9_gRNAde"],
+        "med_res": ["M4.99", "Mol2_alpha"],  # 3.5 is the first medium value
+        "low_res": ["M5.0"],
+        "resolution_pending": ["Mol 9", "Pli"],
+        "modeled": ["Mol9_gRNAde"],
+        "not_modeled": ["M3.49", "M4.99", "M5.0", "Mol2_alpha"],
+        "timeline": [{"label": "B", "date": "2025-10-04", "solved": True}],
+    }
     # Unnamed rows belong to no molecule.
     assert client.get("/molecules/Mol9_gRNAde").json()["collections"] == [
         {"Microscope": "Janelia Krios4", "Movies": "12,345"}
@@ -283,7 +289,7 @@ def test_metrics_counts_only_the_draft_tab_when_the_scanner_read_one(client, eng
             SheetCollection(name="metrics:", fields={"RNA Sample": "INFG"}),
         ])
     body = client.get("/metrics").json()
-    assert (body["unique_rna"], body["total_rna"], body["models"]) == (2, 2, 1)
+    assert body["unique_rna"] == ["INFG", "Pli"]
     assert body["timeline"] == [{"label": "Pli", "date": "2025-10-04", "solved": True}]
     # Browsing still reads the live tab's rows.
     assert client.get("/molecules/Mol9_gRNAde").json()["collections"] == [

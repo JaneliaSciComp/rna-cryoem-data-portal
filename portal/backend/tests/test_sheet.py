@@ -1,6 +1,6 @@
 import pytest
 
-from rna_portal.sheet import collections, metrics, timeline
+from rna_portal.sheet import collections, pipeline, timeline
 
 # The sheet tab's shape: a title, a blank row, then the header.
 CSV = """\
@@ -37,26 +37,36 @@ def test_collections_without_a_usable_header_row_is_an_error(text):
         collections(text)
 
 
-def test_metrics_counts_samples_and_sample_construct_pairs():
+def test_pipeline_lists_the_names_each_stage_counts():
+    seen = {"Scientist": "Nick", "Microscope": "Krios4"}
     rows = [
-        {"RNA Sample": "Mol24", "Grid Label": "b1g1"},
-        {"RNA Sample": "Mol24", "Construct": "200 mM Mg", "Grid Label": "b1g1"},
-        {"RNA Sample": "mol24 ", "Construct": "200 mM Mg", "Grid Label": "b1g2"},  # same pair, new grid
-        {"RNA Sample": "INFG", "Construct": "cp-oi"},
-        {"Index": "116"},  # an index-only row counts nowhere
+        ("", {"RNA Sample": "Mol110"}),  # no Scientist
+        ("", {"RNA Sample": "Mol96", "Scientist": "Nick"}),  # no Microscope
+        ("", {"RNA Sample": "Myc", **seen, "Structure?": "No"}),
+        ("", {"RNA Sample": "myc ", "Construct": "DII", **seen, "Structure?": "No"}),  # same RNA
+        ("", {"RNA Sample": "Bcl1, Bcl2", **seen}),  # a pooled row: each RNA counts
+        ("", {"RNA Sample": "INFG", **seen, "Structure?": "No"}),
+        ("INFG", {"RNA Sample": "INFG", **seen, "Structure?": "yes"}),  # any Yes wins
+        ("", {"RNA Sample": "Mol29", **seen, "Structure?": "No"}),
+        ("", {"RNA Sample": "Mol29", **seen}),  # then any blank
+        ("", {"RNA Sample": "Mol30", **seen, "Structure?": "No"}),
+        ("", {"RNA Sample": "Mol30", "Scientist": "Nick"}),  # not collected: its blank doesn't count
+        ("Ba23_precat, Ba23_postcat", {"RNA Sample": "Ba23", **seen, "Structure?": "Yes"}),
+        ("", {"RNA Sample": "TaitRNP", **seen, "Structure?": "Yes"}),  # a structure with no name yet
+        ("", {"Index": "7"}),
     ]
-    assert metrics(rows) == {"unique_rna": 2, "total_rna": 3}
-
-
-def test_metrics_are_unknown_without_the_sample_column():
-    assert metrics([{"Grid Label": "b1g1"}, {"Index": "2"}]) == {"unique_rna": None, "total_rna": None}
-    assert metrics([]) == {"unique_rna": None, "total_rna": None}
-
-
-def test_metrics_counts_each_rna_of_a_pooled_row():
-    # One collection of several RNAs lists them in the cell, comma-separated.
-    rows = [{"RNA Sample": "Mol127, Mol128,Mol129", "Construct": "Apo"}, {"RNA Sample": "mol128"}]
-    assert metrics(rows) == {"unique_rna": 3, "total_rna": 4}
+    assert pipeline(rows) == {
+        "unique_rna": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol110", "Mol29", "Mol30", "Mol96", "Myc", "TaitRNP"],
+        "prepped": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol29", "Mol30", "Mol96", "Myc", "TaitRNP"],
+        "failed_prep": ["Mol110"],
+        "collected": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol29", "Mol30", "Myc", "TaitRNP"],
+        "not_collected": ["Mol96"],
+        "more_states": ["Ba23_postcat"],
+        "processing": ["Bcl1", "Bcl2", "Mol29"],
+        "no_go": ["Mol30", "Myc"],
+        "structure": ["Ba23_postcat", "Ba23_precat", "INFG", "TaitRNP"],
+    }
+    assert not any(pipeline([]).values())
 
 
 def test_timeline_has_one_entry_per_unique_rna():

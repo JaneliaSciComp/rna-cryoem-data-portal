@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from rna_portal import config, db, search, sheet
-from rna_portal.models import Kind, Molecule, MoleculeFile, SheetCollection
+from rna_portal.models import Kind, Molecule, MoleculeFile, SheetCollection, Source
 
 app = FastAPI(title="RNA AI CryoEM data portal")
 
@@ -117,15 +117,28 @@ class TimelineEntry(BaseModel):
 
 
 class Metrics(BaseModel):
-    # None: the sheet tab has no RNA Sample column (sheet.metrics).
-    total_rna: int | None
-    unique_rna: int | None
-    models: int  # sheet rows with an RNA Portal Name
-    # Molecules by masked GSFSC resolution, binned as the team's Sankey plot does:
-    # under 3.5 Å, 3.5 to under 5.0 Å, 5.0 Å and over. A molecule with no resolution is in none.
-    high_res: int
-    med_res: int
-    low_res: int
+    """The names each number on the Metrics page counts; the number is the list's length."""
+    # sheet.pipeline: RNA Samples.
+    unique_rna: list[str]
+    prepped: list[str]
+    failed_prep: list[str]
+    collected: list[str]
+    not_collected: list[str]
+    processing: list[str]
+    no_go: list[str]
+    # sheet.pipeline: RNA Portal Names.
+    more_states: list[str]
+    structure: list[str]
+    # `structure` by its molecule's masked GSFSC resolution, binned as the team's Sankey plot
+    # does: under 3.5 Å, 3.5 to under 5.0 Å, 5.0 Å and over. Pending: no molecule folder of that
+    # name, or no cryoSPARC log in it.
+    high_res: list[str]
+    med_res: list[str]
+    low_res: list[str]
+    resolution_pending: list[str]
+    # The binned names, by whether the folder has a model file that isn't a predicted one.
+    modeled: list[str]
+    not_modeled: list[str]
     timeline: list[TimelineEntry]  # sheet.timeline
 
 
@@ -135,15 +148,24 @@ def get_metrics(session: Session = Depends(get_session)):
     # The metrics draft tab's rows, when the scanner read one (sheet.METRICS_PREFIX).
     if draft := [(n.removeprefix(sheet.METRICS_PREFIX), f) for n, f in rows if n.startswith(sheet.METRICS_PREFIX)]:
         rows = draft
-    resolutions = session.scalars(select(Molecule.resolution_a).where(Molecule.resolution_a.is_not(None))).all()
-    return Metrics(
-        **sheet.metrics(fields for _, fields in rows),
-        models=sum(1 for name, _ in rows if name),
-        high_res=sum(r < 3.5 for r in resolutions),
-        med_res=sum(3.5 <= r < 5.0 for r in resolutions),
-        low_res=sum(r >= 5.0 for r in resolutions),
-        timeline=sheet.timeline(rows),
-    )
+    stages = sheet.pipeline(rows)
+    named = Molecule.id.in_(stages["structure"])
+    resolutions = dict(session.execute(select(Molecule.id, Molecule.resolution_a).where(named)).all())
+    with_model = set(session.scalars(
+        select(MoleculeFile.molecule_id).join(Molecule).where(
+            named, MoleculeFile.kind == Kind.MODEL, MoleculeFile.source != Source.PREDICTED
+        )
+    ))
+    bins: dict[str, list[str]] = {
+        k: [] for k in ("high_res", "med_res", "low_res", "resolution_pending", "modeled", "not_modeled")
+    }
+    for name in stages["structure"]:
+        if (r := resolutions.get(name)) is None:
+            bins["resolution_pending"].append(name)
+            continue
+        bins["high_res" if r < 3.5 else "med_res" if r < 5.0 else "low_res"].append(name)
+        bins["modeled" if name in with_model else "not_modeled"].append(name)
+    return Metrics(**stages, **bins, timeline=sheet.timeline(rows))
 
 
 @app.get("/molecules", response_model=MoleculePage)

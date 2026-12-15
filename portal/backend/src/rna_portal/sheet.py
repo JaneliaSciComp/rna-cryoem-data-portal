@@ -56,28 +56,58 @@ def collections(text: str) -> dict[str, list[dict[str, str]]]:
 
 # shortcut: the metrics draft tab's rows share the table under this prefix, which no molecule folder
 # has, so browsing ignores them. Remove it, and CATALOG_METRICS_SHEET_GID, once the live tab has
-# the split columns.
+# the split columns. Until then the live tab's RNA Sample cells hold the sample and grid label
+# together ("GUK1 b1g1"), so `pipeline` would miscount them.
 METRICS_PREFIX = "metrics:"
 
 
-def metrics(rows: Iterable[dict[str, str]]) -> dict[str, int | None]:
-    """Counts over the sheet's rows (the `fields` dicts): `unique_rna` is the distinct RNA Sample
-    values, `total_rna` the distinct RNA Sample + Construct pairs, so a repeat collection on
-    another grid counts once. A pooled collection lists its RNAs in the cell, comma-separated, and
-    each counts. Case and padding don't make a new RNA. Both are None when no row has
-    an RNA Sample: the tab doesn't have the column, which isn't the same as zero RNAs."""
-    # shortcut: the live tab's RNA Sample cells still hold the sample and grid label together
-    # ("GUK1 b1g1"), so they'd miscount here. Only the draft tab is counted while
-    # CATALOG_METRICS_SHEET_GID is set; split the live tab's column before unsetting it.
-    pairs = {
-        (seq, row.get("Construct", "").strip().casefold())
-        for row in rows
-        for name in row.get("RNA Sample", "").split(",")
-        if (seq := name.strip().casefold())
+def _names(cell: str) -> list[str]:
+    """The names in a comma-separated cell."""
+    return [name for part in cell.split(",") if (name := part.strip())]
+
+
+def pipeline(rows: Iterable[tuple[str, dict[str, str]]]) -> dict[str, list[str]]:
+    """The names each stage of the team's pipeline counts, from (RNA Portal Name, fields) rows:
+    {stage: [name, ...]}, sorted. The sheet has a row per grid, so the stages are rolled up per
+    unique RNA: an RNA Sample, whatever its Construct, case, or padding, named as its first row
+    spells it. A pooled collection lists its RNAs in the cell, comma-separated, and each counts.
+
+    An RNA is prepped when any of its rows has a Scientist, else it failed prep. A prepped RNA is
+    collected when any row has a Microscope. Over a collected RNA's rows with a Microscope: any
+    Structure? of Yes makes it a structure, else any blank leaves it processing, else it's a no-go.
+    `structure` lists RNA Portal Names, not samples: every name on a structure RNA's rows, or
+    the sample when it has none yet. `more_states` is each row's portal names after its first: the
+    extra structures one dataset gave."""
+    out: dict[str, list[str]] = {
+        stage: []
+        for stage in (
+            "unique_rna", "prepped", "failed_prep", "collected", "not_collected",
+            "more_states", "processing", "no_go", "structure",
+        )
     }
-    if not pairs:
-        return {"unique_rna": None, "total_rna": None}
-    return {"unique_rna": len({seq for seq, _ in pairs}), "total_rna": len(pairs)}
+    rnas: dict[str, tuple[str, list[tuple[list[str], dict[str, str]]]]] = {}  # by casefolded sample
+    for cell, row in rows:
+        names = _names(cell)
+        out["more_states"] += names[1:]
+        for sample in _names(row.get("RNA Sample", "")):
+            rnas.setdefault(sample.casefold(), (sample, []))[1].append((names, row))
+    for label, mine in rnas.values():
+        out["unique_rna"].append(label)
+        if not any(row.get("Scientist") for _, row in mine):
+            out["failed_prep"].append(label)
+            continue
+        out["prepped"].append(label)
+        answers = {row.get("Structure?", "").casefold() for _, row in mine if row.get("Microscope")}
+        if not answers:
+            out["not_collected"].append(label)
+            continue
+        out["collected"].append(label)
+        if "yes" in answers:
+            # Not deduplicated across RNAs: a name the sheet gives two RNAs shows twice.
+            out["structure"] += list(dict.fromkeys(n for names, _ in mine for n in names)) or [label]
+        else:
+            out["processing" if "" in answers else "no_go"].append(label)
+    return {stage: sorted(names, key=str.casefold) for stage, names in out.items()}
 
 
 def _day(text: str) -> date | None:
@@ -89,7 +119,7 @@ def _day(text: str) -> date | None:
 
 
 def timeline(rows: Iterable[tuple[str, dict[str, str]]]) -> list[dict[str, str | bool]]:
-    """Each unique RNA the team collected (an RNA Sample, as `metrics` counts `unique_rna`), from
+    """Each unique RNA the team collected (an RNA Sample, as `pipeline` counts `unique_rna`), from
     (RNA Portal Name, fields) rows: [{"label", "date" (ISO), "solved"}, ...], oldest first. An RNA
     is solved when any of its rows has a portal name, whatever the Construct. Its date is that
     of its first row with a portal name, or of its first row when it has none. A row with no
