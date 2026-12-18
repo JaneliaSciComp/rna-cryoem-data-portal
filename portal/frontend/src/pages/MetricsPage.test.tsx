@@ -7,20 +7,21 @@ import { cumulativeByMonth } from './SolvedChart';
 afterEach(() => vi.unstubAllGlobals());
 
 const EMPTY: Metrics = {
-  unique_rna: [], prepped: [], failed_prep: [], collected: [], not_collected: [], processing: [], no_go: [],
+  unique_rna: [], prepped: [], failed_prep: [], not_prepped: [], collected: [], not_collected: [], processing: [], no_go: [],
   more_states: [], structure: [], high_res: [], med_res: [], low_res: [], resolution_pending: [],
   modeled: [], not_modeled: [], timeline: []
 };
 
 test('the header links to the metrics page, which shows each count and the names behind it', async () => {
   mockFetch({
-    '/api/metrics': { ...EMPTY, unique_rna: ['Ba23', 'Mol110', 'Myc'], failed_prep: ['Mol110'], more_states: ['Ba23_postcat'] }
+    '/api/metrics': { ...EMPTY, unique_rna: ['Ba23', 'Mol110', 'Myc'], failed_prep: ['Mol8'], not_prepped: ['Mol110'], more_states: ['Ba23_postcat'] }
   });
   renderApp('/about');
   await userEvent.click(await screen.findByRole('link', { name: 'Metrics' }));
   expect(await screen.findByRole('heading', { name: 'Metrics' })).toBeInTheDocument();
   const unique = await screen.findByRole('button', { name: /^Unique RNA\s*3/ });
   expect(screen.getByRole('button', { name: /^Failed Prep\s*1/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Not Prepped\s*1/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^No Go\s*0/ })).toBeInTheDocument();
   await userEvent.click(unique);
   expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Ba23', 'Mol110', 'Myc']);

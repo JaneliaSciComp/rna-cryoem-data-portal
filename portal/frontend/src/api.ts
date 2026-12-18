@@ -178,6 +178,7 @@ export type Stage =
   | 'unique_rna'
   | 'prepped'
   | 'failed_prep'
+  | 'not_prepped'
   | 'collected'
   | 'not_collected'
   | 'processing'

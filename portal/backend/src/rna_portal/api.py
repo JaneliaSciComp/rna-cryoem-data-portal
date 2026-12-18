@@ -122,6 +122,7 @@ class Metrics(BaseModel):
     unique_rna: list[str]
     prepped: list[str]
     failed_prep: list[str]
+    not_prepped: list[str]
     collected: list[str]
     not_collected: list[str]
     processing: list[str]

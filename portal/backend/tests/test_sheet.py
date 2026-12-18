@@ -38,10 +38,13 @@ def test_collections_without_a_usable_header_row_is_an_error(text):
 
 
 def test_pipeline_lists_the_names_each_stage_counts():
-    seen = {"Scientist": "Nick", "Microscope": "Krios4"}
+    seen = {"Prepped?": "Yes", "Scientist": "Nick"}
     rows = [
-        ("", {"RNA Sample": "Mol110"}),  # no Scientist
-        ("", {"RNA Sample": "Mol96", "Scientist": "Nick"}),  # no Microscope
+        ("", {"RNA Sample": "Mol110"}),  # no Prepped?
+        ("", {"RNA Sample": "Mol8", "Prepped?": "failed", "Scientist": "Nick"}),  # stops at prep
+        ("", {"RNA Sample": "Mol51", "Prepped?": "Failed"}),
+        ("", {"RNA Sample": "Mol51", "Prepped?": "yes"}),  # a second prep: any Yes wins
+        ("", {"RNA Sample": "Mol96", "Prepped?": "Yes", "Microscope": "Krios4"}),  # no Scientist
         ("", {"RNA Sample": "Myc", **seen, "Structure?": "No"}),
         ("", {"RNA Sample": "myc ", "Construct": "DII", **seen, "Structure?": "No"}),  # same RNA
         ("", {"RNA Sample": "Bcl1, Bcl2", **seen}),  # a pooled row: each RNA counts
@@ -50,17 +53,18 @@ def test_pipeline_lists_the_names_each_stage_counts():
         ("", {"RNA Sample": "Mol29", **seen, "Structure?": "No"}),
         ("", {"RNA Sample": "Mol29", **seen}),  # then any blank
         ("", {"RNA Sample": "Mol30", **seen, "Structure?": "No"}),
-        ("", {"RNA Sample": "Mol30", "Scientist": "Nick"}),  # not collected: its blank doesn't count
+        ("", {"RNA Sample": "Mol30", "Prepped?": "Yes"}),  # not collected: its blank doesn't count
         ("Ba23_precat, Ba23_postcat", {"RNA Sample": "Ba23", **seen, "Structure?": "Yes"}),
         ("", {"RNA Sample": "TaitRNP", **seen, "Structure?": "Yes"}),  # a structure with no name yet
         ("", {"Index": "7"}),
     ]
     assert pipeline(rows) == {
-        "unique_rna": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol110", "Mol29", "Mol30", "Mol96", "Myc", "TaitRNP"],
-        "prepped": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol29", "Mol30", "Mol96", "Myc", "TaitRNP"],
-        "failed_prep": ["Mol110"],
+        "unique_rna": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol110", "Mol29", "Mol30", "Mol51", "Mol8", "Mol96", "Myc", "TaitRNP"],
+        "prepped": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol29", "Mol30", "Mol51", "Mol96", "Myc", "TaitRNP"],
+        "failed_prep": ["Mol8"],
+        "not_prepped": ["Mol110"],
         "collected": ["Ba23", "Bcl1", "Bcl2", "INFG", "Mol29", "Mol30", "Myc", "TaitRNP"],
-        "not_collected": ["Mol96"],
+        "not_collected": ["Mol51", "Mol96"],
         "more_states": ["Ba23_postcat"],
         "processing": ["Bcl1", "Bcl2", "Mol29"],
         "no_go": ["Mol30", "Myc"],
