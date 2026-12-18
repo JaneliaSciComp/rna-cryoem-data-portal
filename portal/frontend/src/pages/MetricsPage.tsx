@@ -22,15 +22,16 @@ const PIPELINE: readonly (readonly [string, readonly (readonly [Stage, string, s
   [
     'Prep',
     [
-      ['prepped', 'Prepped', 'unique RNAs with a Scientist on any row.'],
-      ['failed_prep', 'Failed Prep', 'unique RNAs with no Scientist.']
+      ['prepped', 'Prepped', 'unique RNAs with a Prepped? of Yes on any row.'],
+      ['failed_prep', 'Failed Prep', 'unique RNAs with no Yes, and a Prepped? of Failed on any row.'],
+      ['not_prepped', 'Not Prepped', 'unique RNAs with a blank Prepped? on every row.']
     ]
   ],
   [
     'Collect',
     [
-      ['collected', 'Collected', 'prepped RNAs with a Microscope on any row.'],
-      ['not_collected', 'Not Collected', 'prepped RNAs with no Microscope.'],
+      ['collected', 'Collected', 'prepped RNAs with a Scientist on any row.'],
+      ['not_collected', 'Not Collected', 'prepped RNAs with no Scientist.'],
       ['more_states', 'More States', 'RNA Portal Names after the first on a row: the extra structures one dataset gave.']
     ]
   ],
