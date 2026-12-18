@@ -72,16 +72,17 @@ def pipeline(rows: Iterable[tuple[str, dict[str, str]]]) -> dict[str, list[str]]
     unique RNA: an RNA Sample, whatever its Construct, case, or padding, named as its first row
     spells it. A pooled collection lists its RNAs in the cell, comma-separated, and each counts.
 
-    An RNA is prepped when any of its rows has a Scientist, else it failed prep. A prepped RNA is
-    collected when any row has a Microscope. Over a collected RNA's rows with a Microscope: any
-    Structure? of Yes makes it a structure, else any blank leaves it processing, else it's a no-go.
+    An RNA is prepped when any of its rows has a Prepped? of Yes, else any Failed makes it a
+    failed prep, else it's not prepped yet. A prepped RNA is collected when any row has a
+    Scientist. Over a collected RNA's rows with a Scientist: any Structure? of Yes makes it a
+    structure, else any blank leaves it processing, else it's a no-go.
     `structure` lists RNA Portal Names, not samples: every name on a structure RNA's rows, or
     the sample when it has none yet. `more_states` is each row's portal names after its first: the
     extra structures one dataset gave."""
     out: dict[str, list[str]] = {
         stage: []
         for stage in (
-            "unique_rna", "prepped", "failed_prep", "collected", "not_collected",
+            "unique_rna", "prepped", "failed_prep", "not_prepped", "collected", "not_collected",
             "more_states", "processing", "no_go", "structure",
         )
     }
@@ -93,11 +94,12 @@ def pipeline(rows: Iterable[tuple[str, dict[str, str]]]) -> dict[str, list[str]]
             rnas.setdefault(sample.casefold(), (sample, []))[1].append((names, row))
     for label, mine in rnas.values():
         out["unique_rna"].append(label)
-        if not any(row.get("Scientist") for _, row in mine):
-            out["failed_prep"].append(label)
+        prep = {row.get("Prepped?", "").casefold() for _, row in mine}
+        if "yes" not in prep:
+            out["failed_prep" if "failed" in prep else "not_prepped"].append(label)
             continue
         out["prepped"].append(label)
-        answers = {row.get("Structure?", "").casefold() for _, row in mine if row.get("Microscope")}
+        answers = {row.get("Structure?", "").casefold() for _, row in mine if row.get("Scientist")}
         if not answers:
             out["not_collected"].append(label)
             continue

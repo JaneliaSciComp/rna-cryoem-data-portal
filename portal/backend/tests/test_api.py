@@ -244,7 +244,7 @@ def test_metrics_without_split_columns(client):
 
 
 def test_metrics_lists_the_names_each_stage_counts(client, engine):
-    seen = {"Scientist": "Nick", "Microscope": "Krios4"}
+    seen = {"Prepped?": "Yes", "Scientist": "Nick"}
     with Session(engine) as s, s.begin():
         s.add_all(Molecule(id=f"M{r}", name="m", resolution_a=r, scanned_at=NOW) for r in (3.49, 4.99, 5.0))
         s.add_all([
@@ -261,7 +261,8 @@ def test_metrics_lists_the_names_each_stage_counts(client, engine):
     assert client.get("/metrics").json() == {
         "unique_rna": ["A", "B", "Bcl1", "C", "INFG", "Mol110", "Mol9", "Pli"],
         "prepped": ["A", "B", "Bcl1", "C", "INFG", "Mol9", "Pli"],
-        "failed_prep": ["Mol110"],
+        "failed_prep": [],
+        "not_prepped": ["Mol110"],
         "collected": ["A", "B", "Bcl1", "C", "INFG", "Mol9", "Pli"],
         "not_collected": [],
         "processing": ["Bcl1"],
