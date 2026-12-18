@@ -23,7 +23,7 @@ const PIPELINE: readonly (readonly [string, readonly (readonly [Stage, string, s
     'Prep',
     [
       ['prepped', 'Prepped', 'unique RNAs with a Prepped? of Yes on any row.'],
-      ['failed_prep', 'Failed Prep', 'unique RNAs with no Yes, and a Prepped? of Failed on any row.'],
+      ['failed_prep', 'Failed Prep', 'unique RNAs with a Prepped? of Failed on any row, and Yes on none.'],
       ['not_prepped', 'Not Prepped', 'unique RNAs with a blank Prepped? on every row.']
     ]
   ],
@@ -82,8 +82,11 @@ export function MetricsPage() {
       <Alert severity="warning">
         This page is under development. It is for preview and prototyping use only; the numbers and their definitions may change.
       </Alert>
-      <Typography color="text.secondary" variant="body2">
-        Counted from the collection sheet. Open a number to see the names it counts.
+      <Typography>Counted from the collection sheet. Open a number to see the RNA names it counts.</Typography>
+      <Typography>
+        <strong>Note:</strong> The sheet has a row for each grid, so several rows can share an RNA Sample value. Those rows count as
+        one unique RNA. In a definition, "on any row" means on at least one of a unique RNA's rows, and "on every row" means on all
+        of them.
       </Typography>
       {PIPELINE.map(([step, stages]) => (
         <Stack key={step} spacing={1}>
